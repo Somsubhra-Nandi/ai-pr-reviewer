@@ -1,5 +1,15 @@
 from pydantic import BaseModel, Field
+from pydantic import field_validator
+from enum import Enum
 from typing import List, Optional
+
+
+class Severity(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
 
 # 1. Structured finding within the code
 class ReviewFinding(BaseModel):
@@ -7,9 +17,14 @@ class ReviewFinding(BaseModel):
     line_start: int = Field(..., description="The starting line number of the issue")
     line_end: int = Field(..., description="The ending line number of the issue")
     
-    # UPDATE: Changed from strict Literal[...] to str
-    # This accepts ANY word the AI chooses (CRITICAL, MAJOR, HIGH, etc.)
-    severity: str = Field(..., description="How urgent is this? (e.g., CRITICAL, HIGH, MEDIUM, LOW)")
+    severity: Severity = Field(..., description="How urgent is this? (low, medium, high, critical)")
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def normalize_severity(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
     
     # UPDATE: Changed from strict Literal[...] to str
     category: str = Field(..., description="The type of issue (e.g., SECURITY, BUG, STYLE)")

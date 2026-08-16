@@ -94,8 +94,9 @@ class MCPClient:
                 body += "\nNo major issues found. Nice job!"
             else:
                 for finding in review.findings:
-                    icon = "🔴" if "CRITICAL" in finding.severity or "HIGH" in finding.severity else "⚠️"
-                    body += f"\n{icon} **{finding.severity}** - `{finding.file_path}:{finding.line_start}`\n"
+                    severity = finding.severity.value.upper()
+                    icon = "🔴" if severity in ("CRITICAL", "HIGH") else "⚠️"
+                    body += f"\n{icon} **{severity}** - `{finding.file_path}:{finding.line_start}`\n"
                     body += f"**Issue:** {finding.suggestion}\n"
 
             body += "\n\n---\n*Automated Response by AI Code Reviewer*"

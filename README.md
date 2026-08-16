@@ -74,8 +74,14 @@ Create a `.env` file in the root directory:
 GITHUB_TOKEN=ghp_your_github_token_here
 MY_NEW_GEMINI_KEY=AIza_your_gemini_key_here
 WEBHOOK_SECRET=your_local_secret
+MIN_REVIEW_SEVERITY=medium
 ```
 add this `.env` file to `.gitignore`
+
+`MIN_REVIEW_SEVERITY` is optional and accepts `low`, `medium`, `high`, or
+`critical` (case-insensitive). Findings below the selected level are omitted
+from the pull request comment. When the setting is absent, blank, or invalid,
+the reviewer falls back to `low` and posts findings at every supported level.
 
 ### 3. Install Dependencies
 

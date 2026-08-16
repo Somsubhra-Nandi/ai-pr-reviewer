@@ -53,7 +53,7 @@ class LLMEngine:
                     "file_path": "path/to/file.py",
                     "line_start": 10,
                     "line_end": 12,
-                    "severity": "CRITICAL",
+                    "severity": "critical",
                     "category": "SECURITY",
                     "suggestion": "Fix advice...",
                     "code_snippet": "code"
@@ -62,6 +62,8 @@ class LLMEngine:
             "security_score": 85,
             "is_blocking": false
         }}
+
+        Severity must be exactly one of: low, medium, high, critical.
 
         GIT DIFF:
         {diff}

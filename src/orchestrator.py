@@ -3,6 +3,7 @@ from typing import Dict, Any
 from src.mcp.client import MCPClient
 from src.llm_engine import LLMEngine
 from src.models.review_schema import AIReviewResult
+from src.severity import filter_review_findings
 
 # Setup Logging
 logging.basicConfig(level=logging.INFO)
@@ -68,6 +69,7 @@ async def process_pr_event(payload: Dict[str, Any]):
         )
 
         # 6. The "Action" Phase(Post to GitHub)
+        review_result = filter_review_findings(review_result)
         comment_url = await mcp.post_comment(
             pr_number=pr_number, 
             review=review_result
