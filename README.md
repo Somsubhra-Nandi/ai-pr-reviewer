@@ -74,8 +74,15 @@ Create a `.env` file in the root directory:
 GITHUB_TOKEN=ghp_your_github_token_here
 MY_NEW_GEMINI_KEY=AIza_your_gemini_key_here
 WEBHOOK_SECRET=your_local_secret
+# Optional: keep only the first 10 AI findings in each review
+MAX_REVIEW_COMMENTS=10
 ```
 add this `.env` file to `.gitignore`
+
+`MAX_REVIEW_COMMENTS` is optional. When it is absent, all AI findings are
+posted as before. Set it to a non-negative integer to keep only the first N
+findings (`0` posts the review summary without findings). Invalid or negative
+values are ignored so webhook processing can continue without a limit.
 
 ### 3. Install Dependencies
 

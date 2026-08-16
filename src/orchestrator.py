@@ -1,5 +1,6 @@
 import logging
-from typing import Dict, Any
+import os
+from typing import Dict, Any, Optional
 from src.mcp.client import MCPClient
 from src.llm_engine import LLMEngine
 from src.models.review_schema import AIReviewResult
@@ -10,6 +11,45 @@ logger = logging.getLogger("orchestrator")
 
 # Constants for "Budgeting"
 MAX_TOKENS_ESTIMATE = 10000
+
+
+def get_max_review_comments() -> Optional[int]:
+    """Return the configured review finding limit, or None when unlimited."""
+    raw_limit = os.getenv("MAX_REVIEW_COMMENTS")
+    if raw_limit is None:
+        return None
+
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        logger.warning(
+            "Ignoring invalid MAX_REVIEW_COMMENTS value %r; reviews remain unlimited.",
+            raw_limit,
+        )
+        return None
+
+    if limit < 0:
+        logger.warning(
+            "Ignoring negative MAX_REVIEW_COMMENTS value %r; reviews remain unlimited.",
+            raw_limit,
+        )
+        return None
+
+    return limit
+
+
+def apply_review_comment_limit(review: AIReviewResult) -> AIReviewResult:
+    """Keep the first configured number of findings before posting a review."""
+    limit = get_max_review_comments()
+    if limit is None or len(review.findings) <= limit:
+        return review
+
+    logger.info(
+        "Limiting review findings from %d to the first %d.",
+        len(review.findings),
+        limit,
+    )
+    return review.model_copy(update={"findings": review.findings[:limit]})
 
 async def process_pr_event(payload: Dict[str, Any]):
     """
@@ -68,6 +108,7 @@ async def process_pr_event(payload: Dict[str, Any]):
         )
 
         # 6. The "Action" Phase(Post to GitHub)
+        review_result = apply_review_comment_limit(review_result)
         comment_url = await mcp.post_comment(
             pr_number=pr_number, 
             review=review_result
