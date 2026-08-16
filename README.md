@@ -93,6 +93,18 @@ uvicorn src.main:app --reload
 
 ---
 
+## Configuration
+
+`MAX_REVIEW_COMMENTS` limits the number of AI review comments. For example:
+
+```env
+MAX_REVIEW_COMMENTS=5
+```
+
+Omitting this variable preserves the current behavior.
+
+---
+
 ##  Deployment
 
 This project is configured for **Render** (or any Docker-compatible platform).
