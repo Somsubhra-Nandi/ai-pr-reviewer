@@ -74,8 +74,13 @@ Create a `.env` file in the root directory:
 GITHUB_TOKEN=ghp_your_github_token_here
 MY_NEW_GEMINI_KEY=AIza_your_gemini_key_here
 WEBHOOK_SECRET=your_local_secret
+MAX_REVIEW_COMMENTS=10
 ```
-add this `.env` file to `.gitignore`
+
+`MAX_REVIEW_COMMENTS` is optional. When set to a non-negative integer, only the
+first configured number of AI findings are included in the GitHub review comment.
+If it is omitted or invalid, all findings are included. Add the `.env` file to
+`.gitignore`.
 
 ### 3. Install Dependencies
 
@@ -100,7 +105,7 @@ This project is configured for **Render** (or any Docker-compatible platform).
 1. **New Web Service:** Connect your GitHub repo.
 2. **Build Command:** `pip install -r requirements.txt`
 3. **Start Command:** `uvicorn src.main:app --host 0.0.0.0 --port $PORT`
-4. **Environment Variables:** Add your `GITHUB_TOKEN` and `MY_NEW_GEMINI_KEY` in the dashboard.
+4. **Environment Variables:** Add your `GITHUB_TOKEN` and `MY_NEW_GEMINI_KEY` in the dashboard. Optionally add `MAX_REVIEW_COMMENTS` to limit the number of findings in each review.
 
 ---
 

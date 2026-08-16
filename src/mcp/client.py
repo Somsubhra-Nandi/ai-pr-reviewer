@@ -8,6 +8,26 @@ from src.models.review_schema import AIReviewResult
 # Setup Logging
 logger = logging.getLogger("mcp_client")
 
+
+def _get_max_review_comments():
+    """Return the configured findings limit, or None when it is not usable."""
+    raw_limit = os.getenv("MAX_REVIEW_COMMENTS")
+    if raw_limit is None:
+        return None
+
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        logger.warning("Ignoring invalid MAX_REVIEW_COMMENTS configuration")
+        return None
+
+    if limit < 0:
+        logger.warning("Ignoring negative MAX_REVIEW_COMMENTS configuration")
+        return None
+
+    return limit
+
+
 class MCPClient:
     def __init__(self, repo_name: str):
         """
@@ -82,6 +102,10 @@ class MCPClient:
         
         try:
             pr = self.repo.get_pull(pr_number)
+            max_comments = _get_max_review_comments()
+            findings = review.findings
+            if max_comments is not None:
+                findings = findings[:max_comments]
 
             # 1. Format the Review (Markdown)
             # This makes the comment look pretty on GitHub
@@ -90,10 +114,10 @@ class MCPClient:
             body += f"**Summary:** {review.summary}\n\n"
             body += "---\n###  Key Findings\n"
             
-            if not review.findings:
+            if not findings:
                 body += "\nNo major issues found. Nice job!"
             else:
-                for finding in review.findings:
+                for finding in findings:
                     icon = "🔴" if "CRITICAL" in finding.severity or "HIGH" in finding.severity else "⚠️"
                     body += f"\n{icon} **{finding.severity}** - `{finding.file_path}:{finding.line_start}`\n"
                     body += f"**Issue:** {finding.suggestion}\n"
