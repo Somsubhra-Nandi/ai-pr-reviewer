@@ -70,12 +70,15 @@ cd ai-pr-reviewer
 
 Create a `.env` file in the root directory:
 
+Copy `.env.example` to `.env` and fill in your keys (`.env` is gitignored, never commit it):
+
 ```env
 GITHUB_TOKEN=ghp_your_github_token_here
-MY_NEW_GEMINI_KEY=AIza_your_gemini_key_here
-WEBHOOK_SECRET=your_local_secret
+MY_NEW_GEMINI_KEY=your_gemini_key_here
+GITHUB_WEBHOOK_SECRET=your_local_secret
 ```
-add this `.env` file to `.gitignore`
+
+The other variables in `.env.example` (prices and caps) have sensible defaults; see [Usage tracking and caps](#usage-tracking-and-caps).
 
 ### 3. Install Dependencies
 
@@ -91,6 +94,52 @@ uvicorn src.main:app --reload
 
 *The server will start at `http://localhost:8000`.*
 
+### 5. Run the Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests mock Gemini and GitHub, so they need no keys or network.
+
+---
+
+## Usage tracking and caps
+
+Every review records how many tokens it used, how long the Gemini call took and what it cost.
+
+**What is measured**
+
+* **Tokens:** read from Gemini's `usage_metadata` (`prompt_token_count`, `candidates_token_count`, `total_token_count`). If Gemini doesn't return them, they are recorded as `null`; nothing is estimated.
+* **Latency:** wall-clock time of the Gemini call only, measured with `time.perf_counter()`.
+* **Cost:** `prompt_tokens x input price + output tokens x output price`, with prices from env vars. Output is billed as `total - prompt`, which includes hidden "thinking" tokens.
+
+**Caps (checked before calling Gemini)**
+
+1. The prompt is counted with `model.count_tokens()`.
+2. If it is over `MAX_INPUT_TOKENS_PER_REQUEST`, or the worst-case cost (input + `MAX_OUTPUT_TOKENS`) is over `MAX_COST_PER_REQUEST_USD`, the review switches to **summary mode**: unchanged context lines are removed from the diff and Gemini is asked for a short, high-level review (max 5 sentences, max 3 critical/high findings).
+3. If summary mode is still over a cap, Gemini is not called and the bot posts a short "PR too large for automated review" comment.
+
+Tracking is fail-open: if token counting or usage parsing fails, the review still runs and the error is logged.
+
+**Reporting**
+
+* Each review logs one JSON line (`"event": "review_usage"`) with repo, PR number, mode, persona, tokens, latency, cost and which cap was hit. The diff, prompt and secrets are never logged.
+* The PR comment ends with a footer: tokens, latency, estimated cost and model.
+* `GET /metrics` returns totals since startup: reviews, skipped, total tokens, total cost, average latency, caps hit. **It is in-memory, so it resets on every restart or redeploy**, and each worker process keeps its own totals.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model name |
+| `GEMINI_INPUT_PRICE_PER_1M` | `0.30` | USD per 1M input tokens |
+| `GEMINI_OUTPUT_PRICE_PER_1M` | `2.50` | USD per 1M output tokens |
+| `MAX_INPUT_TOKENS_PER_REQUEST` | `100000` | Max prompt tokens per review |
+| `MAX_OUTPUT_TOKENS` | `8192` | Max tokens Gemini may generate |
+| `MAX_COST_PER_REQUEST_USD` | `0.05` | Max worst-case cost per review |
+
+Prices are estimates; check [Gemini pricing](https://ai.google.dev/pricing) for your model.
+
 ---
 
 ##  Deployment
@@ -100,7 +149,7 @@ This project is configured for **Render** (or any Docker-compatible platform).
 1. **New Web Service:** Connect your GitHub repo.
 2. **Build Command:** `pip install -r requirements.txt`
 3. **Start Command:** `uvicorn src.main:app --host 0.0.0.0 --port $PORT`
-4. **Environment Variables:** Add your `GITHUB_TOKEN` and `MY_NEW_GEMINI_KEY` in the dashboard.
+4. **Environment Variables:** Add your `GITHUB_TOKEN`, `MY_NEW_GEMINI_KEY` and `GITHUB_WEBHOOK_SECRET` in the dashboard (plus any price/cap overrides from `.env.example`).
 
 ---
 

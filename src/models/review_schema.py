@@ -23,3 +23,12 @@ class AIReviewResult(BaseModel):
     findings: List[ReviewFinding] = Field(default_factory=list, description="List of specific code issues found")
     security_score: int = Field(..., ge=0, le=100, description="0-100 score. 100 means perfectly secure.")
     is_blocking: bool = Field(False, description="If True, the AI recommends blocking the merge.")
+
+# 3. Usage stats for one Gemini call (None = Gemini did not report it; we never guess)
+class ReviewUsage(BaseModel):
+    model_name: str
+    prompt_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
+    latency_ms: Optional[float] = None
+    estimated_cost_usd: Optional[float] = None

@@ -3,6 +3,7 @@ import hmac
 import hashlib
 from fastapi import FastAPI, Request, HTTPException, BackgroundTasks
 from src.orchestrator import process_pr_event
+from src.usage import METRICS
 
 app = FastAPI(title="AI PR Reviewer", version="1.0.0")
 
@@ -51,3 +52,8 @@ async def handle_webhook(request: Request, background_tasks: BackgroundTasks):
 @app.get("/")
 async def root():
     return {"message": "AI Reviewer is active"}
+
+@app.get("/metrics")
+async def metrics():
+    # In-memory totals since startup. Resets on restart and is per-process.
+    return METRICS.snapshot()

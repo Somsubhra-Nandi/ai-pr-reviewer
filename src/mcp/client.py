@@ -3,7 +3,9 @@ import logging
 import asyncio
 import requests
 from github import Github, Auth
-from src.models.review_schema import AIReviewResult
+from typing import Optional
+from src.models.review_schema import AIReviewResult, ReviewUsage
+from src.usage import format_usage_footer
 
 # Setup Logging
 logger = logging.getLogger("mcp_client")
@@ -74,7 +76,8 @@ class MCPClient:
             logger.error(f" Failed to fetch PR diff: {e}")
             return ""
 
-    async def post_comment(self, pr_number: int, review: AIReviewResult) -> str:
+    async def post_comment(self, pr_number: int, review: AIReviewResult,
+                           usage: Optional[ReviewUsage] = None) -> str:
         """
         Posts the AI Review as a formatted comment on the GitHub PR.
         """
@@ -100,11 +103,26 @@ class MCPClient:
 
             body += "\n\n---\n*Automated Response by AI Code Reviewer*"
 
+            footer = format_usage_footer(usage)
+            if footer:
+                body += f"\n\n{footer}"
+
             # 2. Post the Comment
             comment = pr.create_issue_comment(body)
             
             return comment.html_url
 
+        except Exception as e:
+            logger.error(f"Failed to post comment: {e}")
+            return "error_posting_comment"
+
+    async def post_text_comment(self, pr_number: int, body: str) -> str:
+        """
+        Posts a plain text comment (e.g. "PR too large for automated review").
+        """
+        try:
+            pr = self.repo.get_pull(pr_number)
+            return pr.create_issue_comment(body).html_url
         except Exception as e:
             logger.error(f"Failed to post comment: {e}")
             return "error_posting_comment"

@@ -2,14 +2,17 @@ import logging
 from typing import Dict, Any
 from src.mcp.client import MCPClient
 from src.llm_engine import LLMEngine
-from src.models.review_schema import AIReviewResult
+from src.usage import record_review
 
 # Setup Logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("orchestrator")
 
-# Constants for "Budgeting"
-MAX_TOKENS_ESTIMATE = 10000
+TOO_LARGE_MESSAGE = (
+    "## AI Code Review\n"
+    "This PR is too large for automated review (it exceeds the {cap} cap even in summary mode). "
+    "Please split it into smaller PRs or request a human review."
+)
 
 async def process_pr_event(payload: Dict[str, Any]):
     """
@@ -44,13 +47,6 @@ async def process_pr_event(payload: Dict[str, Any]):
             logger.error("Diff is empty or failed to fetch. Aborting review.")
             return
         
-        # 3. Budget Check
-        if len(pr_diff) > MAX_TOKENS_ESTIMATE:
-            logger.warning(f"PR #{pr_number} is too large. Switching to SUMMARY mode.")
-            mode = "summary"
-        else:
-            mode = "detailed"
-
         # 4. Select Persona
         # Logic: If we see 'secret' or 'key' in diff, activate Security Persona
         if "secret" in pr_diff.lower() or "api_key" in pr_diff.lower():
@@ -60,17 +56,27 @@ async def process_pr_event(payload: Dict[str, Any]):
             persona = "developer"
             logger.info("General Developer Persona Activated")
 
-        # 5. The "Thinking" Phase(Call LLM)
-        review_result: AIReviewResult = await llm.analyze_code(
+        # 5. Budget Check: count real tokens and apply input/cost caps BEFORE calling Gemini
+        plan = await llm.plan_review(pr_diff, persona)
+        if plan.mode == "skipped":
+            logger.warning(f"PR #{pr_number} exceeds the {plan.cap_hit} cap. Skipping LLM call.")
+            record_review(repo_full_name, pr_number, plan.mode, persona, None, plan.cap_hit)
+            await mcp.post_text_comment(pr_number, TOO_LARGE_MESSAGE.format(cap=plan.cap_hit))
+            return
+
+        # 6. The "Thinking" Phase(Call LLM)
+        review_result, usage = await llm.analyze_code(
             diff=pr_diff, 
             persona=persona, 
-            mode=mode
+            mode=plan.mode
         )
+        record_review(repo_full_name, pr_number, plan.mode, persona, usage, plan.cap_hit)
 
-        # 6. The "Action" Phase(Post to GitHub)
+        # 7. The "Action" Phase(Post to GitHub)
         comment_url = await mcp.post_comment(
             pr_number=pr_number, 
-            review=review_result
+            review=review_result,
+            usage=usage
         )
         
         logger.info(f"Success! Review posted at: {comment_url}")
